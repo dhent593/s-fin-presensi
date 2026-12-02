@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '@/lib/supabase';
 import { PayslipRecord, Profile } from '@/types';
 import { formatWibDate } from '@/lib/date';
 import { generateWhatsAppMessage, formatRupiah } from '@/lib/payslipMessage';
 import { PayslipPaperPreviewModal } from './PayslipPaperPreviewModal';
+
+const emptySubscribe = () => () => {};
 
 export interface PayslipPeriodItem {
   period_month: number;
@@ -56,6 +59,12 @@ export const PayslipManager: React.FC<PayslipManagerProps> = ({
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
   ];
+
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   // Selected period to view in right column
   const [selectedPeriod, setSelectedPeriod] = useState<PayslipPeriodItem | null>(null);
@@ -673,59 +682,69 @@ export const PayslipManager: React.FC<PayslipManagerProps> = ({
       />
 
       {/* ═══ CONFIRM DELETE PERIOD MODAL ═══ */}
-      {deletingPeriod && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-6 z-50 animate-fade-in">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl text-center border border-gray-100">
-            <div className="w-14 h-14 bg-red-100 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth="2.5"
-                stroke="currentColor"
-                className="w-7 h-7"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
-                />
-              </svg>
+      {deletingPeriod &&
+        isClient &&
+        createPortal(
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setDeletingPeriod(null);
+            }}
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-6 z-[999]"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl text-center border border-gray-100">
+              <div className="w-14 h-14 bg-red-100 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  strokeWidth="2.5"
+                  stroke="currentColor"
+                  className="w-7 h-7"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
+                  />
+                </svg>
+              </div>
+              <h3 className="text-lg font-black text-gray-900 mb-2">Hapus Slip Gaji?</h3>
+              <p className="text-sm text-gray-500 font-semibold mb-6 leading-relaxed">
+                Seluruh slip gaji periode{' '}
+                <strong className="text-gray-800">
+                  {monthNames[deletingPeriod.month - 1]} {deletingPeriod.year}
+                </strong>{' '}
+                <span className="text-orange-600 font-bold">({deletingPeriod.label})</span> akan
+                dihapus permanen. Karyawan tidak dapat melihat slip ini lagi.
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDeletingPeriod(null)}
+                  className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl transition cursor-pointer text-sm"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDeletePeriodPayslips(
+                      deletingPeriod.month,
+                      deletingPeriod.year,
+                      deletingPeriod.label
+                    )
+                  }
+                  className="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-3 rounded-xl transition cursor-pointer shadow-lg shadow-red-500/20 text-sm"
+                >
+                  Ya, Hapus
+                </button>
+              </div>
             </div>
-            <h3 className="text-lg font-black text-gray-900 mb-2">Hapus Slip Gaji?</h3>
-            <p className="text-sm text-gray-500 font-semibold mb-6 leading-relaxed">
-              Seluruh slip gaji periode{' '}
-              <strong className="text-gray-800">
-                {monthNames[deletingPeriod.month - 1]} {deletingPeriod.year}
-              </strong>{' '}
-              <span className="text-orange-600 font-bold">({deletingPeriod.label})</span> akan
-              dihapus permanen. Karyawan tidak dapat melihat slip ini lagi.
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setDeletingPeriod(null)}
-                className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl transition cursor-pointer text-sm"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onDeletePeriodPayslips(
-                    deletingPeriod.month,
-                    deletingPeriod.year,
-                    deletingPeriod.label
-                  )
-                }
-                className="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-3 rounded-xl transition cursor-pointer shadow-lg shadow-red-500/20 text-sm"
-              >
-                Ya, Hapus
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

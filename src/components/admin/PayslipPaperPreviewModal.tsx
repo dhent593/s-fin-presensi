@@ -1,10 +1,13 @@
 "use client";
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { toJpeg } from 'html-to-image';
 import { PayslipRecord } from '@/types';
 import { PayslipPaperDocument } from './PayslipPaperDocument';
 import { generateWhatsAppMessage } from '@/lib/payslipMessage';
+
+const emptySubscribe = () => () => {};
 
 interface PayslipPaperPreviewModalProps {
   isOpen: boolean;
@@ -30,7 +33,22 @@ export const PayslipPaperPreviewModal: React.FC<PayslipPaperPreviewModalProps> =
   const [downloadingJpg, setDownloadingJpg] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState(false);
 
-  if (!isOpen || !slip) return null;
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen || !slip || !isClient) return null;
 
   const publicUrl = `https://s-fin.vercel.app/slip/${slip.user_id || slip.id}`;
 
@@ -76,8 +94,16 @@ export const PayslipPaperPreviewModal: React.FC<PayslipPaperPreviewModalProps> =
     window.print();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/70 backdrop-blur-sm animate-fade-in overflow-y-auto">
+  return createPortal(
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[999] flex items-center justify-center p-2.5 sm:p-5 bg-slate-900/75 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pratinjau Dokumen Slip Gaji"
+    >
       {/* Hide surrounding modal chrome when printing */}
       <style jsx global>{`
         @media print {
@@ -102,9 +128,9 @@ export const PayslipPaperPreviewModal: React.FC<PayslipPaperPreviewModalProps> =
         }
       `}</style>
 
-      <div className="relative w-full max-w-3xl bg-slate-100 rounded-2xl shadow-2xl overflow-hidden border border-slate-200 my-auto flex flex-col max-h-[94vh]">
+      <div className="relative w-full max-w-3xl bg-slate-100 rounded-2xl shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[92dvh]">
         {/* Modal Header */}
-        <div className="bg-white px-3.5 sm:px-5 py-3 sm:py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+        <div className="bg-white px-3.5 sm:px-5 py-3 sm:py-3.5 border-b border-slate-200 flex items-center justify-between gap-2.5 shrink-0">
           <div className="min-w-0">
             <h3 className="text-sm sm:text-base font-extrabold text-slate-800 truncate">
               Pratinjau Dokumen Slip Gaji
@@ -117,12 +143,13 @@ export const PayslipPaperPreviewModal: React.FC<PayslipPaperPreviewModalProps> =
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer shrink-0"
+            className="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200 transition cursor-pointer shrink-0 flex items-center gap-1 text-xs font-bold"
             aria-label="Tutup"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className="w-5 h-5">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className="w-4 h-4">
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
+            <span>Tutup</span>
           </button>
         </div>
 
@@ -179,7 +206,7 @@ export const PayslipPaperPreviewModal: React.FC<PayslipPaperPreviewModalProps> =
         </div>
 
         {/* Scrollable Document Area */}
-        <div className="flex-1 overflow-auto p-2.5 sm:p-6 bg-slate-200/60 custom-scrollbar">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2.5 sm:p-6 bg-slate-200/60 custom-scrollbar">
           <PayslipPaperDocument
             ref={documentRef}
             slip={slip}
@@ -204,6 +231,7 @@ export const PayslipPaperPreviewModal: React.FC<PayslipPaperPreviewModalProps> =
           exportMode={true}
         />
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
