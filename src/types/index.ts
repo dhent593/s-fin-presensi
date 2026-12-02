@@ -95,10 +95,13 @@ export interface PayslipData {
 
 export interface PayslipRecord {
   id: number;
+  user_id?: string;
+  nik?: string;
   period_month: number;
   period_year: number;
   period_label: string;
   data: PayslipData;
+  uploaded_by?: string | null;
   uploaded_at: string;
 }
 
